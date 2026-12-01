@@ -391,9 +391,21 @@ app.post<Call>('/type', async (request, reply) => {
     const { ref, text = '', submit = false, profile = 'main' } = request.body ?? {};
     const s = await session(String(profile));
     const { page } = s;
-    const element = await page.$(`[data-mercurius-ref="${Number(ref)}"]`);
+    // without a number: the field the cursor stands in, after a click on a point of the screenshot — a field outside
+    // the list (in a shadow root, drawn by a framework) is typed into this way (found on F: the prompt of a site)
+    const element = ref === undefined || ref === null || Number(ref) === 0
+        ? (await page.evaluateHandle(() => {
+            let el: Element | null = document.activeElement;
+            while (el !== null && el.shadowRoot !== null && el.shadowRoot.activeElement !== null) {
+                el = el.shadowRoot.activeElement;
+            }
+            return el === document.body ? null : el;
+        })).asElement() as import('puppeteer-core').ElementHandle<Element> | null
+        : await page.$(`[data-mercurius-ref="${Number(ref)}"]`);
     if (!element) {
-        return reply.code(404).send({ error: 'элемента с таким номером нет — сначала прочитай страницу' });
+        return reply.code(404).send({ error: ref === undefined || ref === null || Number(ref) === 0
+            ? 'курсор не стоит в поле: кликни в поле (по номеру или по точке снимка), затем type'
+            : 'элемента с таким номером нет — сначала прочитай страницу' });
     }
     // spec: brief/internet.md#как-сделано-поиск-чтение-и-браузер — typing only into fields, focused without a mouse click; the
     // text goes in as text (a line break is a line break, never the Enter key), sending only by an explicit submit

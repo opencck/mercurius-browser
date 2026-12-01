@@ -215,8 +215,10 @@ export function typable(element: TypableElement | null | undefined): boolean {
  * spec: brief/internet.md#как-сделано-поиск-чтение-и-браузер
  */
 export const PRESSABLE = [
-    'a[href]', 'button', 'input', 'textarea', 'select', 'summary', '[contenteditable=true]',
-    ...['button', 'link', 'menuitem', 'menuitemcheckbox', 'menuitemradio', 'option', 'tab', 'checkbox', 'radio', 'switch', 'treeitem']
+    // every editable field: contenteditable with no value or plaintext-only is editable too (found on F: the prompt
+    // field of a site was missing from the list)
+    'a[href]', 'button', 'input', 'textarea', 'select', 'summary', '[contenteditable]:not([contenteditable=false])',
+    ...['button', 'link', 'menuitem', 'menuitemcheckbox', 'menuitemradio', 'option', 'tab', 'checkbox', 'radio', 'switch', 'treeitem', 'textbox']
         .map((role) => `[role=${role}]`),
 ].join(', ');
 

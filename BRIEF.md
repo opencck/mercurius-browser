@@ -67,6 +67,9 @@
 
 ## Решения
 
+- **Ввод в поле с курсором** (2026-12-01): `/type` без `ref` пишет в элемент с фокусом, ища его и в открытых shadow
+  root; в списке — `contenteditable` с любым значением, кроме `false`, и `role=textbox`. Требование —
+  `spec: brief/internet.md#скачивание-из-браузера` и соседний пункт о вводе.
 - **Скачивание** (2026-12-01): `Browser.setDownloadBehavior` с `allowAndName` кладёт загрузки страницы в `Downloads`
   профиля под номером загрузки; события `downloadWillBegin`/`downloadProgress` ведут их список (`src/downloads.ts`).
   `/download` отдаёт байты файла с именем в заголовке `x-file-name`: последнюю законченную загрузку (идущую ждёт) или

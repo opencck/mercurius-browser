@@ -25,6 +25,14 @@ test('an item of a menu, a tab and a tick are pressable, as links and buttons ar
     assert.ok(!pressable.some((selector) => selector.includes('div') || selector.includes('span')), 'a plain block is not pressable by itself');
 });
 
+test('every kind of an editable field is listed: contenteditable with any value but false, and a textbox role', () => {
+    // found on F: the prompt field of a site was not in the list, and typing into it was impossible
+    const pressable = PRESSABLE.split(', ');
+    for (const wanted of ['[contenteditable]:not([contenteditable=false])', '[role=textbox]']) {
+        assert.ok(pressable.includes(wanted), wanted);
+    }
+});
+
 test('the lock Chromium leaves in a profile is all of its three files', () => {
     assert.deepEqual([...PROFILE_LOCKS].sort(), ['SingletonCookie', 'SingletonLock', 'SingletonSocket']);
 });
