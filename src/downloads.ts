@@ -33,20 +33,23 @@ export class Downloads {
         }
     }
 
-    /** The newest finished download begun at or after `since` and not taken, within the size the agent may take. */
-    ready(since: number): Download | null {
-        return [...this.list].reverse().find((d) => d.at >= since && !d.taken && d.state === 'completed') ?? null;
-    }
-
-    /** Whether one is still going: the call waits for it. */
-    going(since: number): boolean {
-        return this.list.some((d) => d.at >= since && d.state === 'inProgress');
-    }
-
-    /** The newest download that will not be given, with why. */
-    failed(since: number): { name: string; reason: string } | null {
-        const d = [...this.list].reverse().find((x) => x.at >= since && !x.taken && x.state === 'canceled');
-        return d ? { name: d.name, reason: 'загрузка отменена' } : null;
+    /**
+     * The newest download of the profile and nothing older: a finished one not taken is given, one still going is waited
+     * for, a taken one means a new one is yet to begin. An older download left untaken never stands in for a fresh one
+     * (found on F: the video of the last hour went to YouTube in place of the new one).
+     */
+    newest(): Download | 'going' | 'taken' | 'canceled' | null {
+        const d = this.list.at(-1);
+        if (d === undefined) {
+            return null;
+        }
+        if (d.state === 'inProgress') {
+            return 'going';
+        }
+        if (d.state === 'canceled') {
+            return 'canceled';
+        }
+        return d.taken ? 'taken' : d;
     }
 
     take(guid: string): void {

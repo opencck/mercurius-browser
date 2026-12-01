@@ -602,15 +602,23 @@ app.post<Call>('/download', async (request, reply) => {
             return reply.code(502).send({ error: (error as Error).message });
         }
     }
+    // only the newest download: one still going is waited for; a taken one means the click is yet to start a new one,
+    // so a few seconds are given for it to begin — an older untaken download is never given in its place
     const until = Date.now() + Math.min(Math.max(Number(wait) || 0, 0), 100) * 1000;
-    while (s.downloads.ready(0) === null && s.downloads.going(0) && Date.now() < until) {
+    const begins = Date.now() + 8000;
+    let state = s.downloads.newest();
+    while ((state === 'going' && Date.now() < until) || ((state === 'taken' || state === null) && Date.now() < begins)) {
         await new Promise((resolve) => setTimeout(resolve, 500));
+        state = s.downloads.newest();
     }
-    const done = s.downloads.ready(0);
-    if (done === null) {
-        const failed = s.downloads.failed(0);
-        return reply.code(404).send({ error: failed !== null ? `${failed.name}: ${failed.reason}` : s.downloads.going(0) ? 'загрузка ещё идёт — повтори позже' : 'страница ничего не скачала: нажми «Скачать» на странице или передай url файла' });
+    if (state === null || typeof state === 'string') {
+        return reply.code(404).send({ error: ({
+            going: 'загрузка ещё идёт — повтори позже',
+            canceled: 'последняя загрузка отменена',
+            taken: 'новой загрузки нет: последний файл уже забран — нажми «Скачать» на странице или передай url файла',
+        } as Record<string, string>)[state ?? ''] ?? 'страница ничего не скачала: нажми «Скачать» на странице или передай url файла' });
     }
+    const done = state;
     s.downloads.take(done.guid);
     const path = `${s.downloadDir}/${done.guid}`;
     const file = createReadStream(path);
