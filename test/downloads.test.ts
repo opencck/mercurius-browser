@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DOWNLOAD_MAX, Downloads, headerName } from '../src/downloads.js';
+import { Downloads, headerName } from '../src/downloads.js';
 
 test('the download taken is the newest finished one not taken yet', () => {
     const d = new Downloads();
@@ -15,16 +15,15 @@ test('the download taken is the newest finished one not taken yet', () => {
     assert.equal(d.ready(5), null, 'only those begun after the call when asked so');
 });
 
-test('a canceled or too big download is told, not given', () => {
+test('a canceled download is told, not given; a big one is given, whatever its size', () => {
     const d = new Downloads();
     d.begin('a', 'x.zip', 1);
     d.progress('a', 'canceled', 0);
     assert.equal(d.ready(0), null);
     assert.equal(d.failed(0)?.name, 'x.zip');
     d.begin('b', 'big.mp4', 2);
-    d.progress('b', 'completed', DOWNLOAD_MAX + 1);
-    assert.equal(d.ready(0), null);
-    assert.match(d.failed(0)?.reason ?? '', /25/);
+    d.progress('b', 'completed', 3_000_000_000);
+    assert.equal(d.ready(0)?.name, 'big.mp4', 'the limit is the messenger\'s, not the browser\'s');
 });
 
 test('a file name goes into a header encoded and without a path', () => {

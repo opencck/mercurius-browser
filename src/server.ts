@@ -7,8 +7,10 @@ import puppeteer from 'puppeteer-core';
 import type { Browser, Page } from 'puppeteer-core';
 import { spawn } from 'node:child_process';
 import { timingSafeEqual } from 'node:crypto';
-import { mkdir, readFile, readdir, rename, rm, stat } from 'node:fs/promises';
-import { DOWNLOAD_MAX, Downloads, headerName } from './downloads.js';
+import { mkdir, readdir, rename, rm, stat } from 'node:fs/promises';
+import { createReadStream } from 'node:fs';
+import { PassThrough } from 'node:stream';
+import { Downloads, headerName } from './downloads.js';
 import { PRESSABLE, PROFILE, PROFILE_LOCKS, dialogLine, legacyProfile, optionFor, readOnlyRefusal, refusal, resetTargets, scriptExpression, scrollTarget, typable } from './guard.js';
 import type { ScrollTarget } from './guard.js';
 import { startProxy } from './proxy.js';
@@ -540,42 +542,48 @@ function mimeOf(name: string): string {
 
 /**
  * A file at an address, fetched by the browser itself: with the cookies of the page and through the same checked proxy,
- * so a video on a CDN of a site the agent signed in to comes as the page would get it, CORS or not.
+ * so a video on a CDN of a site the agent signed in to comes as the page would get it, CORS or not. The bytes go out as
+ * they are read: a file of any size never sits in memory whole.
  */
-async function fetchResource(page: Page, url: string): Promise<{ bytes: Buffer; mime: string }> {
+async function openResource(page: Page, url: string): Promise<{ stream: PassThrough; mime: string }> {
     const cdp = await page.createCDPSession();
-    try {
-        const frameId = (page.mainFrame() as unknown as { _id: string })._id;
-        const loaded = await cdp.send('Network.loadNetworkResource', { frameId, url, options: { disableCache: false, includeCredentials: true } });
-        const resource = loaded.resource;
-        if (!resource.success || resource.stream === undefined) {
-            throw new Error(`файл не получен: ${resource.netErrorName ?? 'HTTP ' + String(resource.httpStatusCode ?? '?')}`);
-        }
-        const parts: Buffer[] = [];
-        let size = 0;
-        for (;;) {
-            const chunk = await cdp.send('IO.read', { handle: resource.stream, size: 1 << 20 });
-            const piece = Buffer.from(chunk.data, chunk.base64Encoded === true ? 'base64' : 'utf8');
-            size += piece.length;
-            if (size > DOWNLOAD_MAX) {
-                throw new Error(`файл больше ${DOWNLOAD_MAX / 1_000_000} МБ`);
-            }
-            parts.push(piece);
-            if (chunk.eof) {
-                break;
-            }
-        }
-        await cdp.send('IO.close', { handle: resource.stream }).catch(() => {});
-        const type = Object.entries(resource.headers ?? {}).find(([k]) => k.toLowerCase() === 'content-type')?.[1] ?? '';
-        return { bytes: Buffer.concat(parts), mime: type.split(';')[0].trim() };
-    } finally {
+    const frameId = (page.mainFrame() as unknown as { _id: string })._id;
+    const loaded = await cdp.send('Network.loadNetworkResource', { frameId, url, options: { disableCache: false, includeCredentials: true } });
+    const resource = loaded.resource;
+    if (!resource.success || resource.stream === undefined) {
         await cdp.detach().catch(() => {});
+        throw new Error(`файл не получен: ${resource.netErrorName ?? 'HTTP ' + String(resource.httpStatusCode ?? '?')}`);
     }
+    const handle = resource.stream;
+    const out = new PassThrough();
+    void (async () => {
+        try {
+            for (;;) {
+                const chunk = await cdp.send('IO.read', { handle, size: 1 << 20 });
+                const piece = Buffer.from(chunk.data, chunk.base64Encoded === true ? 'base64' : 'utf8');
+                if (!out.write(piece)) {
+                    await new Promise((resolve) => out.once('drain', resolve));
+                }
+                if (chunk.eof) {
+                    break;
+                }
+            }
+            out.end();
+        } catch (error) {
+            out.destroy(error as Error);
+        } finally {
+            await cdp.send('IO.close', { handle }).catch(() => {});
+            await cdp.detach().catch(() => {});
+        }
+    })();
+    const type = Object.entries(resource.headers ?? {}).find(([k]) => k.toLowerCase() === 'content-type')?.[1] ?? '';
+    return { stream: out, mime: type.split(';')[0].trim() };
 }
 
 /**
  * The file the page downloaded (the newest finished one not taken yet; a download still going is waited for), or the
- * file at `url` fetched with the page's sign-in. The bytes come as they are, the name in a header.
+ * file at `url` fetched with the page's sign-in. The bytes stream as they are, the name in a header; there is no limit
+ * of size here — the messenger the file goes to has its own.
  * spec: brief/internet.md#скачивание-из-браузера
  */
 app.post<Call>('/download', async (request, reply) => {
@@ -587,9 +595,9 @@ app.post<Call>('/download', async (request, reply) => {
             return reply.code(403).send({ error: reason });
         }
         try {
-            const { bytes, mime } = await fetchResource(s.page, url);
+            const { stream, mime } = await openResource(s.page, url);
             const name = decodeURIComponent(new URL(url).pathname.split('/').pop() ?? '') || 'download';
-            return reply.header('content-type', mime !== '' ? mime : mimeOf(name)).header('x-file-name', headerName(name)).send(bytes);
+            return reply.header('content-type', mime !== '' ? mime : mimeOf(name)).header('x-file-name', headerName(name)).send(stream);
         } catch (error) {
             return reply.code(502).send({ error: (error as Error).message });
         }
@@ -605,10 +613,10 @@ app.post<Call>('/download', async (request, reply) => {
     }
     s.downloads.take(done.guid);
     const path = `${s.downloadDir}/${done.guid}`;
-    const bytes = await readFile(path);
-    // the copy is the agent's now: the profile does not keep it
-    await rm(path, { force: true }).catch(() => {});
-    return reply.header('content-type', mimeOf(done.name)).header('x-file-name', headerName(done.name)).send(bytes);
+    const file = createReadStream(path);
+    // the copy is the agent's once sent: the profile does not keep it
+    file.on('close', () => void rm(path, { force: true }).catch(() => {}));
+    return reply.header('content-type', mimeOf(done.name)).header('x-file-name', headerName(done.name)).send(file);
 });
 
 app.post<Call>('/screenshot', async (request) => {
