@@ -1,8 +1,8 @@
 // spec: brief/internet.md#скачивание-из-браузера — what a page downloads is kept in the folder of its profile; the agent takes
 //       the newest finished file into its sandbox. No reference repository downloads through Chromium (hermes drives none).
 
-/** a file the agent may take, at most this big: a video of a minute fits */
-export const DOWNLOAD_MAX = 100_000_000;
+/** a file the agent may take, at most this big: a video of a minute fits; the sandbox of the agent reads 25 MB back */
+export const DOWNLOAD_MAX = 25_000_000;
 
 /** One download of a profile as Chromium reports it (Browser.downloadWillBegin, Browser.downloadProgress). */
 export interface Download {

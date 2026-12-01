@@ -24,7 +24,7 @@ test('a canceled or too big download is told, not given', () => {
     d.begin('b', 'big.mp4', 2);
     d.progress('b', 'completed', DOWNLOAD_MAX + 1);
     assert.equal(d.ready(0), null);
-    assert.match(d.failed(0)?.reason ?? '', /100/);
+    assert.match(d.failed(0)?.reason ?? '', /25/);
 });
 
 test('a file name goes into a header encoded and without a path', () => {
