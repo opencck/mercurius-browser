@@ -7,7 +7,8 @@ import puppeteer from 'puppeteer-core';
 import type { Browser, Page } from 'puppeteer-core';
 import { spawn } from 'node:child_process';
 import { timingSafeEqual } from 'node:crypto';
-import { mkdir, readdir, rename, rm, stat } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rename, rm, stat } from 'node:fs/promises';
+import { DOWNLOAD_MAX, Downloads, headerName } from './downloads.js';
 import { PRESSABLE, PROFILE, PROFILE_LOCKS, dialogLine, legacyProfile, optionFor, readOnlyRefusal, refusal, resetTargets, scriptExpression, scrollTarget, typable } from './guard.js';
 import type { ScrollTarget } from './guard.js';
 import { startProxy } from './proxy.js';
@@ -87,6 +88,9 @@ interface Session {
     proxy: Proxy;
     dialogs: string[];
     busy?: boolean;
+    /** what the pages downloaded into the folder of the profile */
+    downloads: Downloads;
+    downloadDir: string;
 }
 
 async function session(profile: string): Promise<Session> {
@@ -114,6 +118,15 @@ async function session(profile: string): Promise<Session> {
                 '--disable-blink-features=AutomationControlled', `--window-size=${WIDTH},${HEIGHT}`,
                 `--proxy-server=http://127.0.0.1:${proxy.port}`, '--proxy-bypass-list=<-loopback>'],
         });
+        // spec: brief/internet.md#скачивание-из-браузера — a file the page downloads goes to the folder of the profile under
+        //       its id (no name of the site on the disk); the agent takes it into its sandbox with /download
+        const downloads = new Downloads();
+        const downloadDir = `${PROFILES_DIR}/${profile}/Downloads`;
+        await mkdir(downloadDir, { recursive: true });
+        const control = await browser.target().createCDPSession();
+        control.on('Browser.downloadWillBegin', (event: { guid: string; suggestedFilename: string }) => downloads.begin(event.guid, event.suggestedFilename, Date.now()));
+        control.on('Browser.downloadProgress', (event: { guid: string; state: string; receivedBytes: number }) => downloads.progress(event.guid, event.state, event.receivedBytes));
+        await control.send('Browser.setDownloadBehavior', { behavior: 'allowAndName', downloadPath: downloadDir, eventsEnabled: true });
         // dialogs the pages opened since the last answer, already dismissed; the next snapshot tells the agent
         const dialogs: string[] = [];
         const guard = async (tab: Page) => {
@@ -163,7 +176,7 @@ async function session(profile: string): Promise<Session> {
         }
         await page.setViewport({ width: WIDTH, height: HEIGHT });
         await guard(page);
-        s = { browser, page, timer: null, allowed, proxy, dialogs };
+        s = { browser, page, timer: null, allowed, proxy, dialogs, downloads, downloadDir };
         sessions.set(profile, s);
     }
     if (s.timer) {
@@ -505,6 +518,85 @@ app.post<Call>('/evaluate', async (request, reply) => {
             page.close().catch(() => {});
         }
     }
+});
+
+/** A type by the name of a file, for the agent and the chat it may be sent to. */
+function mimeOf(name: string): string {
+    const ext = name.toLowerCase().split('.').pop() ?? '';
+    return ({ mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', pdf: 'application/pdf', zip: 'application/zip', mp3: 'audio/mpeg', txt: 'text/plain' } as Record<string, string>)[ext] ?? 'application/octet-stream';
+}
+
+/**
+ * A file at an address, fetched by the browser itself: with the cookies of the page and through the same checked proxy,
+ * so a video on a CDN of a site the agent signed in to comes as the page would get it, CORS or not.
+ */
+async function fetchResource(page: Page, url: string): Promise<{ bytes: Buffer; mime: string }> {
+    const cdp = await page.createCDPSession();
+    try {
+        const frameId = (page.mainFrame() as unknown as { _id: string })._id;
+        const loaded = await cdp.send('Network.loadNetworkResource', { frameId, url, options: { disableCache: false, includeCredentials: true } });
+        const resource = loaded.resource;
+        if (!resource.success || resource.stream === undefined) {
+            throw new Error(`файл не получен: ${resource.netErrorName ?? 'HTTP ' + String(resource.httpStatusCode ?? '?')}`);
+        }
+        const parts: Buffer[] = [];
+        let size = 0;
+        for (;;) {
+            const chunk = await cdp.send('IO.read', { handle: resource.stream, size: 1 << 20 });
+            const piece = Buffer.from(chunk.data, chunk.base64Encoded === true ? 'base64' : 'utf8');
+            size += piece.length;
+            if (size > DOWNLOAD_MAX) {
+                throw new Error(`файл больше ${DOWNLOAD_MAX / 1_000_000} МБ`);
+            }
+            parts.push(piece);
+            if (chunk.eof) {
+                break;
+            }
+        }
+        await cdp.send('IO.close', { handle: resource.stream }).catch(() => {});
+        const type = Object.entries(resource.headers ?? {}).find(([k]) => k.toLowerCase() === 'content-type')?.[1] ?? '';
+        return { bytes: Buffer.concat(parts), mime: type.split(';')[0].trim() };
+    } finally {
+        await cdp.detach().catch(() => {});
+    }
+}
+
+/**
+ * The file the page downloaded (the newest finished one not taken yet; a download still going is waited for), or the
+ * file at `url` fetched with the page's sign-in. The bytes come as they are, the name in a header.
+ * spec: brief/internet.md#скачивание-из-браузера
+ */
+app.post<Call>('/download', async (request, reply) => {
+    const { url, profile = 'main', wait = 90 } = request.body ?? {};
+    const s = await session(String(profile));
+    if (typeof url === 'string' && url !== '') {
+        const reason = await refusal(url, undefined, s.allowed, ROUTE.upstream !== null);
+        if (reason !== null) {
+            return reply.code(403).send({ error: reason });
+        }
+        try {
+            const { bytes, mime } = await fetchResource(s.page, url);
+            const name = decodeURIComponent(new URL(url).pathname.split('/').pop() ?? '') || 'download';
+            return reply.header('content-type', mime !== '' ? mime : mimeOf(name)).header('x-file-name', headerName(name)).send(bytes);
+        } catch (error) {
+            return reply.code(502).send({ error: (error as Error).message });
+        }
+    }
+    const until = Date.now() + Math.min(Math.max(Number(wait) || 0, 0), 100) * 1000;
+    while (s.downloads.ready(0) === null && s.downloads.going(0) && Date.now() < until) {
+        await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+    const done = s.downloads.ready(0);
+    if (done === null) {
+        const failed = s.downloads.failed(0);
+        return reply.code(404).send({ error: failed !== null ? `${failed.name}: ${failed.reason}` : s.downloads.going(0) ? 'загрузка ещё идёт — повтори позже' : 'страница ничего не скачала: нажми «Скачать» на странице или передай url файла' });
+    }
+    s.downloads.take(done.guid);
+    const path = `${s.downloadDir}/${done.guid}`;
+    const bytes = await readFile(path);
+    // the copy is the agent's now: the profile does not keep it
+    await rm(path, { force: true }).catch(() => {});
+    return reply.header('content-type', mimeOf(done.name)).header('x-file-name', headerName(done.name)).send(bytes);
 });
 
 app.post<Call>('/screenshot', async (request) => {
