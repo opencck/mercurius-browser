@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PRESSABLE, PROFILE_LOCKS, dialogLine, optionFor, resetTargets, scrollTarget } from '../src/guard.js';
+import { PRESSABLE, PROFILE_LOCKS, dialogLine, optionFor, resetTargets, scrollTarget, seen, waitSeconds } from '../src/guard.js';
 
 const options = [
     { value: '', text: 'Выберите город' },
@@ -31,6 +31,18 @@ test('every kind of an editable field is listed: contenteditable with any value 
     for (const wanted of ['[contenteditable]:not([contenteditable=false])', '[role=textbox]']) {
         assert.ok(pressable.includes(wanted), wanted);
     }
+});
+
+test('a wait is over when the text shows on the page or in a label of an element, in any case', () => {
+    // spec: brief/internet.md#как-сделано-поиск-чтение-и-браузер — one call waits for a generation instead of sleeps and screenshots
+    const page = { text: 'Генерация… 87%', elements: ['[3] button Скачать видео', '[4] a:link Профиль'] };
+    assert.equal(seen(page, 'скачать'), true, 'a label of a button counts');
+    assert.equal(seen(page, '87%'), true);
+    assert.equal(seen(page, 'Готово'), false);
+    assert.equal(seen(page, '  '), false, 'an empty text waits for nothing');
+    assert.equal(waitSeconds(undefined), 120);
+    assert.equal(waitSeconds(5000), 600, 'ten minutes at most');
+    assert.equal(waitSeconds(0), 1);
 });
 
 test('the lock Chromium leaves in a profile is all of its three files', () => {

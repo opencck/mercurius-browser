@@ -301,3 +301,22 @@ export function scrollTarget(direction: string, height: number): ScrollTarget | 
 export function dialogLine(type: string, message: unknown): string {
     return `${type}: ${String(message).replace(/\s+/g, ' ').trim().slice(0, 500)}`;
 }
+
+/**
+ * Whether a waited text shows: in the text of the page or in a label of an element (an icon button «Скачать» has no
+ * text of its own), in any case. An empty text waits for nothing.
+ * spec: brief/internet.md#как-сделано-поиск-чтение-и-браузер — one call waits for a long job of a site
+ */
+export function seen(page: { text: string; elements: string[] }, text: string): boolean {
+    const wanted = text.trim().toLowerCase();
+    if (wanted === '') {
+        return false;
+    }
+    return page.text.toLowerCase().includes(wanted) || page.elements.some((element) => element.toLowerCase().includes(wanted));
+}
+
+/** Seconds a wait may last: two minutes by default, ten at most — a video of a site is made in minutes. */
+export function waitSeconds(given: unknown): number {
+    const n = Number(given ?? 120);
+    return Number.isFinite(n) ? Math.min(Math.max(Math.round(n), 1), 600) : 120;
+}

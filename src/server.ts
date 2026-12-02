@@ -11,7 +11,7 @@ import { mkdir, readdir, rename, rm, stat } from 'node:fs/promises';
 import { createReadStream } from 'node:fs';
 import { PassThrough } from 'node:stream';
 import { Downloads, headerName } from './downloads.js';
-import { PRESSABLE, PROFILE, PROFILE_LOCKS, dialogLine, legacyProfile, optionFor, readOnlyRefusal, refusal, resetTargets, scriptExpression, scrollTarget, typable } from './guard.js';
+import { PRESSABLE, PROFILE, PROFILE_LOCKS, dialogLine, legacyProfile, optionFor, readOnlyRefusal, refusal, resetTargets, scriptExpression, scrollTarget, seen, typable, waitSeconds } from './guard.js';
 import type { ScrollTarget } from './guard.js';
 import { startProxy } from './proxy.js';
 import type { Proxy } from './proxy.js';
@@ -625,6 +625,28 @@ app.post<Call>('/download', async (request, reply) => {
     // the copy is the agent's once sent: the profile does not keep it
     file.on('close', () => void rm(path, { force: true }).catch(() => {}));
     return reply.header('content-type', mimeOf(done.name)).header('x-file-name', headerName(done.name)).send(file);
+});
+
+/**
+ * Waits on the current page until `text` shows (in the text or in a label of an element), up to `timeout` seconds, and
+ * answers once with the page: a generation of minutes costs one call, not sleeps and screenshots in turn (found on F:
+ * a cycle of a video took 26 turns of ~90 thousand tokens each). Not found in time is an answer too, not an error.
+ * ref: references/hermes-agent/tools/browser_use_cli.py@e96221fa:L932-L934 — batch navigate and wait into one call
+ */
+app.post<Call>('/wait', async (request) => {
+    const { profile = 'main', text = '', timeout } = request.body ?? {};
+    const s = await session(String(profile));
+    const seconds = waitSeconds(timeout);
+    const started = Date.now();
+    let page = await snapshot(s);
+    while (!seen(page, String(text)) && Date.now() - started < seconds * 1000) {
+        await new Promise((resolve) => setTimeout(resolve, 3000));
+        // the session stays open while it waits (it closes after ten idle minutes); a page that reloads meanwhile is
+        // read again on the next step
+        await session(String(profile));
+        page = await snapshot(s).catch(() => page);
+    }
+    return { ...page, found: seen(page, String(text)), waited: Math.round((Date.now() - started) / 1000) };
 });
 
 app.post<Call>('/screenshot', async (request) => {
