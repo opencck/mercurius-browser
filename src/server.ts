@@ -230,13 +230,29 @@ async function snapshot(s: Session): Promise<Snapshot> {
         document.querySelectorAll('[data-mercurius-ref]').forEach((el) => el.removeAttribute('data-mercurius-ref'));
         const elements: string[] = [];
         let n = 0;
+        // a field of choosing a file is often hidden behind a button or a slot of its own: it is numbered anyway, named by
+        // the words around it, so an upload can name the slot it means (found on F: three hidden fields of a form of
+        // key frames, the agent could name none of them)
+        const around = (el: Element): string => {
+            let node: Element | null = el.parentElement;
+            for (let i = 0; i < 6 && node !== null; i++, node = node.parentElement) {
+                const words = (node as HTMLElement).innerText?.trim() ?? '';
+                if (words !== '') {
+                    return words.replace(/\s+/g, ' ').slice(0, 80);
+                }
+            }
+            return '';
+        };
         for (const el of document.querySelectorAll<ShownElement>(pressable)) {
-            if (!visible(el) || n >= 200) {
+            const fileField = el.tagName === 'INPUT' && el.type === 'file';
+            if ((!fileField && !visible(el)) || n >= 200) {
                 continue;
             }
             n++;
             el.setAttribute('data-mercurius-ref', String(n));
-            const label = (el.innerText || el.value || el.getAttribute('aria-label') || el.getAttribute('placeholder') || el.getAttribute('name') || '').trim().slice(0, 80);
+            const label = fileField
+                ? [visible(el) ? '' : '(скрытое, для upload)', el.getAttribute('accept') ? `accept=${el.getAttribute('accept')}` : '', el.getAttribute('aria-label') || el.getAttribute('name') || '', around(el)].filter((part) => part !== '').join(' ').slice(0, 160)
+                : (el.innerText || el.value || el.getAttribute('aria-label') || el.getAttribute('placeholder') || el.getAttribute('name') || '').trim().slice(0, 80);
             const kind = el.tagName.toLowerCase() + (el.type ? `:${el.type}` : '');
             // a list shows what is chosen and what may be: the agent picks by value or text (select)
             const choices = el.tagName === 'SELECT'

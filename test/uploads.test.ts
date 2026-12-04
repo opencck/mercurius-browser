@@ -32,4 +32,5 @@ test('without a named field the page must have exactly one', () => {
     assert.equal(fieldsRefusal(1), null);
     assert.match(fieldsRefusal(0) ?? '', /нет поля/);
     assert.match(fieldsRefusal(3) ?? '', /3/);
+    assert.match(fieldsRefusal(3) ?? '', /input:file.*ref/, 'the refusal tells where the fields are named');
 });
