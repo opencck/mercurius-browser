@@ -233,15 +233,19 @@ async function snapshot(s: Session): Promise<Snapshot> {
         // a field of choosing a file is often hidden behind a button or a slot of its own: it is numbered anyway, named by
         // the words around it, so an upload can name the slot it means (found on F: three hidden fields of a form of
         // key frames, the agent could name none of them)
+        // the widest words around that still fit 80 characters: the slot's own title («Первый кадр»), not only the
+        // words every slot shares («Добавьте изображение»)
         const around = (el: Element): string => {
+            let found = '';
             let node: Element | null = el.parentElement;
-            for (let i = 0; i < 6 && node !== null; i++, node = node.parentElement) {
-                const words = (node as HTMLElement).innerText?.trim() ?? '';
-                if (words !== '') {
-                    return words.replace(/\s+/g, ' ').slice(0, 80);
+            for (let i = 0; i < 8 && node !== null; i++, node = node.parentElement) {
+                const words = ((node as HTMLElement).innerText ?? '').replace(/\s+/g, ' ').trim();
+                if (words.length > 80) {
+                    return found !== '' ? found : words.slice(0, 80);
                 }
+                found = words !== '' ? words : found;
             }
-            return '';
+            return found;
         };
         for (const el of document.querySelectorAll<ShownElement>(pressable)) {
             const fileField = el.tagName === 'INPUT' && el.type === 'file';
