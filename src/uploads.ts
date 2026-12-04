@@ -57,3 +57,15 @@ export function fieldsRefusal(count: number): string | null {
         ? 'на странице нет поля выбора файла: назови кнопку загрузки (ref из снимка или x, y точки снимка) — окно выбора файла откроется и примет файл'
         : `полей выбора файла на странице ${count}: в снимке страницы они — input:file со словами своего места (скрытые тоже); назови нужное его ref`;
 }
+
+/**
+ * Whether the page is the same after an upload as before it: the field holds the file, but the site showed nothing of
+ * it (found on F: a site silently drops a file of a name it already has in its library, and the agent, told «given»,
+ * did not know). A page that could not be read either time is not judged.
+ */
+export function unchangedAfter(before: string | null, after: string | null): boolean {
+    return before !== null && after !== null && before === after;
+}
+
+/** What the page shows of itself, for {@link unchangedAfter}: its text and the sources of its pictures and videos. */
+export const PAGE_MARK = `(() => document.body.innerText + '|' + [...document.querySelectorAll('img,video,source')].map((el) => el.currentSrc || el.getAttribute('src') || '').join(' '))()`;

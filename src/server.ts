@@ -19,7 +19,7 @@ import { startProxy } from './proxy.js';
 import type { Proxy } from './proxy.js';
 import { routeFrom } from './upstream.js';
 import type { Route } from './upstream.js';
-import { CHOOSER_MS, UPLOAD_MAX, fieldsRefusal, staleUploads, uploadName, uploadTarget } from './uploads.js';
+import { CHOOSER_MS, PAGE_MARK, UPLOAD_MAX, fieldsRefusal, staleUploads, unchangedAfter, uploadName, uploadTarget } from './uploads.js';
 
 const TOKEN = process.env.BROWSER_TOKEN ?? '';
 const PROFILES_DIR = process.env.PROFILES_DIR ?? '/profiles';
@@ -696,6 +696,8 @@ app.post<{ Querystring: Record<string, unknown> }>('/upload', async (request, re
         return reply.code(400).send({ error: 'файл пустой' });
     }
     const { page } = s;
+    const mark = (): Promise<string | null> => page.evaluate(PAGE_MARK).then((v) => (typeof v === 'string' ? v : null), () => null);
+    const before = await mark();
     const chosen = async (press: () => Promise<void>): Promise<void> => {
         const [chooser] = await Promise.all<[Promise<FileChooser>, Promise<void>]>([page.waitForFileChooser({ timeout: CHOOSER_MS }), press()]);
         await chooser.accept([path]);
@@ -729,7 +731,9 @@ app.post<{ Querystring: Record<string, unknown> }>('/upload', async (request, re
             : `файл не передан странице: ${name}` });
     }
     await settle(page);
-    return { ...(await snapshot(s)), uploaded: uploadName(query.name), size };
+    // a preview may be drawn a moment after the network is quiet: one more look before the page is called unchanged
+    const unchanged = unchangedAfter(before, await mark()) && unchangedAfter(before, await new Promise((resolve) => setTimeout(resolve, 2000)).then(mark));
+    return { ...(await snapshot(s)), uploaded: uploadName(query.name), size, ...(unchanged ? { unchanged: true } : {}) };
 });
 
 /**

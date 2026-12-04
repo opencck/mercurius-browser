@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { UPLOAD_KEEP_MS, fieldsRefusal, staleUploads, uploadName, uploadTarget } from '../src/uploads.js';
+import { UPLOAD_KEEP_MS, fieldsRefusal, staleUploads, unchangedAfter, uploadName, uploadTarget } from '../src/uploads.js';
 
 test('an upload goes to a number of the snapshot, a point of the screenshot or the only file field', () => {
     assert.deepEqual(uploadTarget({ ref: '7' }, 1280, 900), { ref: 7 });
@@ -33,4 +33,11 @@ test('without a named field the page must have exactly one', () => {
     assert.match(fieldsRefusal(0) ?? '', /нет поля/);
     assert.match(fieldsRefusal(3) ?? '', /3/);
     assert.match(fieldsRefusal(3) ?? '', /input:file.*ref/, 'the refusal tells where the fields are named');
+});
+
+test('a page that did not change after an upload is told apart', () => {
+    assert.equal(unchangedAfter('0/10|', '0/10|'), true, 'the site took nothing it shows');
+    assert.equal(unchangedAfter('0/10|', '1/10|blob:x'), false);
+    assert.equal(unchangedAfter(null, '0/10|'), false, 'an unread page is not judged');
+    assert.equal(unchangedAfter('0/10|', null), false);
 });
