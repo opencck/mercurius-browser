@@ -6,10 +6,12 @@ import Fastify from 'fastify';
 import puppeteer from 'puppeteer-core';
 import type { Browser, Page } from 'puppeteer-core';
 import { spawn } from 'node:child_process';
-import { timingSafeEqual } from 'node:crypto';
+import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { mkdir, readdir, rename, rm, stat } from 'node:fs/promises';
-import { createReadStream } from 'node:fs';
-import { PassThrough } from 'node:stream';
+import { createReadStream, createWriteStream } from 'node:fs';
+import { PassThrough, Transform } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import type { ElementHandle, FileChooser } from 'puppeteer-core';
 import { Downloads, headerName } from './downloads.js';
 import { PRESSABLE, PROFILE, PROFILE_LOCKS, dialogLine, legacyProfile, optionFor, readOnlyRefusal, refusal, resetTargets, scriptExpression, scrollTarget, seen, typable, waitSeconds } from './guard.js';
 import type { ScrollTarget } from './guard.js';
@@ -17,6 +19,7 @@ import { startProxy } from './proxy.js';
 import type { Proxy } from './proxy.js';
 import { routeFrom } from './upstream.js';
 import type { Route } from './upstream.js';
+import { CHOOSER_MS, UPLOAD_MAX, fieldsRefusal, staleUploads, uploadName, uploadTarget } from './uploads.js';
 
 const TOKEN = process.env.BROWSER_TOKEN ?? '';
 const PROFILES_DIR = process.env.PROFILES_DIR ?? '/profiles';
@@ -195,6 +198,8 @@ async function close(profile: string): Promise<void> {
         await s.browser.close().catch(() => {});
         await s.proxy?.close().catch(() => {});
     }
+    // the files given to the pages of the profile go with its browser: no page is left to read them
+    await rm(`${PROFILES_DIR}/${profile}/Uploads`, { recursive: true, force: true }).catch(() => {});
 }
 
 /** What the agent gets back about a page. */
@@ -266,8 +271,10 @@ app.addHook('onRequest', async (request, reply) => {
 });
 
 app.addHook<Call>('preHandler', async (request, reply) => {
-    // every call names its profile as a path of a participant; adopt alone has none
-    const given = request.body?.profile;
+    // every call names its profile as a path of a participant; adopt alone has none; an upload names it in the query,
+    // its body is the file
+    const upload = request.url.split('?')[0] === '/upload';
+    const given = upload ? (request.query as Record<string, unknown>).profile : request.body?.profile;
     const profile = typeof given === 'string' ? given : '';
     if (request.method === 'POST' && request.url !== '/adopt' && !PROFILE.test(profile)) {
         void reply.code(400).send({ error: 'bad profile' });
@@ -625,6 +632,84 @@ app.post<Call>('/download', async (request, reply) => {
     // the copy is the agent's once sent: the profile does not keep it
     file.on('close', () => void rm(path, { force: true }).catch(() => {}));
     return reply.header('content-type', mimeOf(done.name)).header('x-file-name', headerName(done.name)).send(file);
+});
+
+// the body of an upload is the file itself: it streams to the disk, never whole in memory
+app.addContentTypeParser('application/octet-stream', (_request, payload, done) => done(null, payload));
+
+/**
+ * A file of the agent goes into the page: the body streams into a folder of its own in the profile, then Chromium
+ * gives it to a file field (by its number, or the only one on the page, hidden or not) or to the window of choosing a
+ * file that a button or a point opens — the window is caught, never shown. The page is read after it, as after a click.
+ * spec: brief/internet.md#загрузка-файла-в-браузер
+ */
+app.post<{ Querystring: Record<string, unknown> }>('/upload', async (request, reply) => {
+    const query = request.query;
+    const target = uploadTarget(query, WIDTH, HEIGHT);
+    if (typeof target === 'string') {
+        return reply.code(400).send({ error: target });
+    }
+    const profile = String(query.profile);
+    const s = await session(profile);
+    const root = `${PROFILES_DIR}/${profile}/Uploads`;
+    await mkdir(root, { recursive: true });
+    const old = await Promise.all((await readdir(root)).map(async (name) => ({ name, mtimeMs: (await stat(`${root}/${name}`).catch(() => ({ mtimeMs: 0 }))).mtimeMs })));
+    await Promise.all(staleUploads(old, Date.now()).map((name) => rm(`${root}/${name}`, { recursive: true, force: true })));
+    const folder = `${root}/${randomUUID()}`;
+    await mkdir(folder);
+    const path = `${folder}/${uploadName(query.name)}`;
+    let size = 0;
+    const counted = new Transform({
+        transform(chunk: Buffer, _encoding, callback) {
+            size += chunk.length;
+            callback(size > UPLOAD_MAX ? new Error('too big') : null, chunk);
+        },
+    });
+    try {
+        await pipeline(request.body as NodeJS.ReadableStream, counted, createWriteStream(path));
+    } catch {
+        await rm(folder, { recursive: true, force: true });
+        return reply.code(size > UPLOAD_MAX ? 413 : 400).send({ error: size > UPLOAD_MAX ? `файл больше ${UPLOAD_MAX / 1024 / 1024} МБ` : 'файл не дошёл до браузера' });
+    }
+    if (size === 0) {
+        await rm(folder, { recursive: true, force: true });
+        return reply.code(400).send({ error: 'файл пустой' });
+    }
+    const { page } = s;
+    const chosen = async (press: () => Promise<void>): Promise<void> => {
+        const [chooser] = await Promise.all<[Promise<FileChooser>, Promise<void>]>([page.waitForFileChooser({ timeout: CHOOSER_MS }), press()]);
+        await chooser.accept([path]);
+    };
+    try {
+        if ('ref' in target) {
+            const element = await page.$(`[data-mercurius-ref="${target.ref}"]`);
+            if (!element) {
+                return reply.code(404).send({ error: 'элемента с таким номером нет — сначала прочитай страницу' });
+            }
+            const field = await element.evaluate((el) => el.tagName === 'INPUT' && (el as HTMLInputElement).type === 'file');
+            if (field) {
+                await (element as ElementHandle<HTMLInputElement>).uploadFile(path);
+            } else {
+                await chosen(() => element.click());
+            }
+        } else if ('x' in target) {
+            await chosen(() => page.mouse.click(target.x, target.y));
+        } else {
+            const fields = await page.$$('input[type=file]');
+            const refused = fieldsRefusal(fields.length);
+            if (refused !== null) {
+                return reply.code(409).send({ error: refused });
+            }
+            await fields[0].uploadFile(path);
+        }
+    } catch (error) {
+        const name = (error as Error).name;
+        return reply.code(409).send({ error: name === 'TimeoutError'
+            ? `окно выбора файла не открылось за ${CHOOSER_MS / 1000} с: это не кнопка загрузки — найди поле выбора файла или другую кнопку`
+            : `файл не передан странице: ${name}` });
+    }
+    await settle(page);
+    return { ...(await snapshot(s)), uploaded: uploadName(query.name), size };
 });
 
 /**
