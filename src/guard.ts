@@ -204,9 +204,9 @@ export function typable(element: TypableElement | null | undefined): boolean {
 }
 
 /**
- * A profile is a path inside the profiles folder laid out by participants and projects: `p<id>/<name>` or
+ * A profile is a path inside the profiles folder laid out by members and projects: `p<id>/<name>` or
  * `p<id>/projects/<project>/<name>`. Nothing else is taken: the agent computes the path, a name never climbs out.
- * spec: brief/agent-loop.md#раскладка-каталогов — profiles of the browser are laid out by participants and projects
+ * spec: brief/agent-loop.md#раскладка-каталогов — profiles of the browser are laid out by members and projects
  */
 /**
  * What the agent may press or type into on a page: links, controls, and what a page built of plain blocks marks as one

@@ -291,7 +291,7 @@ app.addHook('onRequest', async (request, reply) => {
 });
 
 app.addHook<Call>('preHandler', async (request, reply) => {
-    // every call names its profile as a path of a participant; adopt alone has none; an upload names it in the query,
+    // every call names its profile as a path of a member; adopt alone has none; an upload names it in the query,
     // its body is the file
     const upload = request.url.split('?')[0] === '/upload';
     const given = upload ? (request.query as Record<string, unknown>).profile : request.body?.profile;
@@ -768,7 +768,7 @@ app.post<Call>('/screenshot', async (request) => {
 /**
  * Moves the profiles of the old flat layout (a name at the top of the folder) into the set of the owner: their logins
  * stay. The agent calls it once at start with the owner's folder; a profile already there is left as it is.
- * spec: brief/agent-loop.md#раскладка-каталогов — profiles of the browser are laid out by participants and projects
+ * spec: brief/agent-loop.md#раскладка-каталогов — profiles of the browser are laid out by members and projects
  */
 app.post<Call>('/adopt', async (request, reply) => {
     const { owner = '' } = request.body ?? {};

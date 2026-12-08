@@ -84,7 +84,7 @@ test('typing goes only into text fields, never into what presses something', () 
     }
 });
 
-test('a profile is a path of a participant, or of a participant in a project, and nothing else', () => {
+test('a profile is a path of a member, or of a member in a project, and nothing else', () => {
     for (const profile of ['p1/main', 'p42/shop-2', 'p5/projects/3/main']) {
         assert.equal(PROFILE.test(profile), true, profile);
     }
@@ -92,6 +92,6 @@ test('a profile is a path of a participant, or of a participant in a project, an
         assert.equal(PROFILE.test(profile), false, profile);
     }
     assert.equal(legacyProfile('main'), true);
-    assert.equal(legacyProfile('p1'), false, 'a folder of a participant stays');
+    assert.equal(legacyProfile('p1'), false, 'a folder of a member stays');
     assert.equal(legacyProfile('..'), false);
 });
