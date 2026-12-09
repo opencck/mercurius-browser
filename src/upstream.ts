@@ -3,7 +3,7 @@
 // spec: brief/internet.md#как-сделано-поиск-чтение-и-браузер — the browser leaves through VLESS or a proxy when one is set
 // ref: references/amphp-vless/bin/vless-proxy@065417f:L37-L88 (USAGE) — the HTTP door of vless-proxy takes CONNECT with
 //      Basic credentials; here its client side, and the same for any HTTP proxy
-// ref: docs/notes/amphp-vless.md:L237-L242 — Chrome in a neighbouring container goes out through vless-proxy; the
+// ref: docs/notes/amphp-vless.md:L237-L242 — Chrome in another container goes out through vless-proxy; the
 //      credentials are given by the service's own proxy, since Chrome cannot send them to a SOCKS5 door
 
 import { connect } from 'node:net';
