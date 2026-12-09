@@ -105,7 +105,7 @@ export function isBlockedIp(ip: string): boolean {
 
 /**
  * Null when the URL may be loaded, the reason otherwise. A host in `allowed` is one the owner let in for this page.
- * spec: brief/agent-loop.md#подтверждения-и-запреты — internal addresses only with the owner's permission
+ * spec: brief/agent-loop.md#владелец-агента-решает-обо-всём — internal addresses only with the owner's permission
  */
 export async function refusal(url: string, resolve: Resolve = lookup, allowed: Set<string> = new Set(), remote = false): Promise<string | null> {
     let parsed: URL;
@@ -215,8 +215,8 @@ export function typable(element: TypableElement | null | undefined): boolean {
  * spec: brief/internet.md#как-сделано-поиск-чтение-и-браузер
  */
 export const PRESSABLE = [
-    // every editable field: contenteditable with no value or plaintext-only is editable too (found on F: the prompt
-    // field of a site was missing from the list)
+    // every editable field: contenteditable with no value or plaintext-only is editable too (otherwise the prompt
+    // field of a site is missing from the list)
     'a[href]', 'button', 'input', 'textarea', 'select', 'summary', '[contenteditable]:not([contenteditable=false])',
     ...['button', 'link', 'menuitem', 'menuitemcheckbox', 'menuitemradio', 'option', 'tab', 'checkbox', 'radio', 'switch', 'treeitem', 'textbox']
         .map((role) => `[role=${role}]`),

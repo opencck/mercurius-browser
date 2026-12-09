@@ -36,7 +36,7 @@ export class Downloads {
     /**
      * The newest download of the profile and nothing older: a finished one not taken is given, one still going is waited
      * for, a taken one means a new one is yet to begin. An older download left untaken never stands in for a fresh one
-     * (found on F: the video of the last hour went to YouTube in place of the new one).
+     * (otherwise the video of the last hour goes to YouTube in place of the new one).
      */
     newest(): Download | 'going' | 'taken' | 'canceled' | null {
         const d = this.list.at(-1);

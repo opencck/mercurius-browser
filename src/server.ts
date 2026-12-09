@@ -231,8 +231,8 @@ async function snapshot(s: Session): Promise<Snapshot> {
         const elements: string[] = [];
         let n = 0;
         // a field of choosing a file is often hidden behind a button or a slot of its own: it is numbered anyway, named by
-        // the words around it, so an upload can name the slot it means (found on F: three hidden fields of a form of
-        // key frames, the agent could name none of them)
+        // the words around it, so an upload can name the slot it means (a form of key
+        // frames can hold three hidden fields, and the agent must tell them apart)
         // the widest words around that still fit 80 characters: the slot's own title («Первый кадр»), not only the
         // words every slot shares («Добавьте изображение»)
         const around = (el: Element): string => {
@@ -421,7 +421,7 @@ app.post<Call>('/type', async (request, reply) => {
     const s = await session(String(profile));
     const { page } = s;
     // without a number: the field the cursor stands in, after a click on a point of the screenshot — a field outside
-    // the list (in a shadow root, drawn by a framework) is typed into this way (found on F: the prompt of a site)
+    // the list (in a shadow root, drawn by a framework) is typed into this way (such as the prompt of a site)
     const element = ref === undefined || ref === null || Number(ref) === 0
         ? (await page.evaluateHandle(() => {
             let el: Element | null = document.activeElement;
@@ -738,8 +738,8 @@ app.post<{ Querystring: Record<string, unknown> }>('/upload', async (request, re
 
 /**
  * Waits on the current page until `text` shows (in the text or in a label of an element), up to `timeout` seconds, and
- * answers once with the page: a generation of minutes costs one call, not sleeps and screenshots in turn (found on F:
- * a cycle of a video took 26 turns of ~90 thousand tokens each). Not found in time is an answer too, not an error.
+ * answers once with the page: a generation of minutes costs one call, not sleeps and screenshots in turn (otherwise
+ * a cycle of a video takes 26 turns of ~90 thousand tokens each). Not found in time is an answer too, not an error.
  * ref: references/hermes-agent/tools/browser_use_cli.py@e96221fa:L932-L934 — batch navigate and wait into one call
  */
 app.post<Call>('/wait', async (request) => {

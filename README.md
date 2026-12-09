@@ -9,7 +9,7 @@ just has no `browser` tool.
 ## API
 
 Every route except `/health` needs `Authorization: Bearer <BROWSER_TOKEN>`. A body is JSON; `profile` (default `main`)
-names a profile whose logins survive restarts (`[a-z0-9][a-z0-9_-]{0,31}`).
+names a profile whose sign-ins survive restarts (`[a-z0-9][a-z0-9_-]{0,31}`).
 
 | Route | What it does |
 |---|---|
@@ -25,14 +25,14 @@ names a profile whose logins survive restarts (`[a-z0-9][a-z0-9_-]{0,31}`).
 | `POST /upload` | gives a file (the request body) to a file field or to the file chooser a button opens |
 | `POST /reset` | `kind`: `cache` — clears the caches of the profile (the sign-ins stay), `profile` — removes the whole profile |
 | `POST /close` | closes the profile's page |
-| `POST /adopt` | moves profiles of the old flat layout into the owner's set (`{"owner":"p1"}`), logins stay |
+| `POST /adopt` | moves profiles of the old flat layout into the agent owner's set (`{"owner":"p1"}`), sign-ins stay |
 
 A dialog of the page (`alert`, `confirm`, `prompt`, `beforeunload`) is dismissed at once and its text comes with the next answer (`dialogs`): an open dialog would hold the page. A tab the page opens becomes the current one.
 
 Every request of a page is checked against internal and private addresses (`src/guard.ts`) and goes out through a
 loopback proxy that dials the checked address (`src/proxy.ts`), so a page cannot reach the host's network. A session closes after 10 minutes without requests.
 
-That proxy goes out by one route for the whole service: through the VLESS tunnel of the installation (a `vless-proxy` beside the browser) when `BROWSER_VIA_VLESS` is set, else through `BROWSER_PROXY`, else directly. `/health` names the route in `route`. Chromium runs under `puppeteer-extra` with the stealth plugin and without the automation switch, so sites that refuse a headless browser (`HeadlessChrome` in the user agent, `navigator.webdriver`) see an ordinary one.
+That proxy goes out by one route for the whole service: through the VLESS tunnel of the instance (a `vless-proxy` beside the browser) when `BROWSER_VIA_VLESS` is set, else through `BROWSER_PROXY`, else directly. `/health` names the route in `route`. Chromium runs under `puppeteer-extra` with the stealth plugin and without the automation switch, so sites that refuse a headless browser (`HeadlessChrome` in the user agent, `navigator.webdriver`) see an ordinary one.
 
 ## Settings
 
@@ -40,11 +40,11 @@ That proxy goes out by one route for the whole service: through the VLESS tunnel
 |---|---|---|
 | `BROWSER_TOKEN` | — | required, 16+ characters |
 | `PORT` | `3000` | port |
-| `PROFILES_DIR` | `/profiles` | where profiles with logins live: `p<participant>/<name>`, `p<participant>/projects/<project>/<name>` |
+| `PROFILES_DIR` | `/profiles` | where profiles with sign-ins live: `p<member>/<name>`, `p<member>/projects/<project>/<name>` |
 | `CHROMIUM_PATH` | `/usr/bin/chromium` | the browser |
 | `BROWSER_VIA_VLESS` | — | non-empty — go out through the VLESS door `BROWSER_VLESS_PROXY` |
 | `BROWSER_VLESS_PROXY` | `http://vless-proxy:8080` | the HTTP door of `vless-proxy`; it asks for no login |
-| `BROWSER_PROXY` | — | the owner's proxy when there is no VLESS: `socks5://`, `socks5h://` or `http://`, with `user:password@` if needed; the word `direct` — directly even with VLESS |
+| `BROWSER_PROXY` | — | the agent owner's proxy when there is no VLESS: `socks5://`, `socks5h://` or `http://`, with `user:password@` if needed; the word `direct` — directly even with VLESS |
 
 ## Run
 

@@ -14,8 +14,8 @@ test('a canceled download is told, a finished one of any size is given', () => {
 });
 
 test('only the newest download is given: an older one left untaken never stands in for a fresh one', () => {
-    // found on F: «Download» pressed twice gave two downloads, one was taken; the next video was not finished yet when
-    // asked for, and the old untaken one went to YouTube in its place
+    // «Download» pressed twice gives two downloads, one is taken; if the next video is not finished yet when asked
+    // for, the old untaken one must not go to YouTube in its place
     const d = new Downloads();
     d.begin('a', 'old.mp4', 1);
     d.progress('a', 'completed', 10);

@@ -26,7 +26,7 @@ test('an item of a menu, a tab and a tick are pressable, as links and buttons ar
 });
 
 test('every kind of an editable field is listed: contenteditable with any value but false, and a textbox role', () => {
-    // found on F: the prompt field of a site was not in the list, and typing into it was impossible
+    // otherwise the prompt field of a site is not in the list, and typing into it is impossible
     const pressable = PRESSABLE.split(', ');
     for (const wanted of ['[contenteditable]:not([contenteditable=false])', '[role=textbox]']) {
         assert.ok(pressable.includes(wanted), wanted);

@@ -60,7 +60,7 @@ export function fieldsRefusal(count: number): string | null {
 
 /**
  * Whether the page is the same after an upload as before it: the field holds the file, but the site showed nothing of
- * it (found on F: a site at times silently drops a file, and the agent, told «given», did not know). A page that
+ * it (a site at times silently drops a file, and the agent, told «given», would not know). A page that
  * could not be read either time is not judged.
  */
 export function unchangedAfter(before: string | null, after: string | null): boolean {

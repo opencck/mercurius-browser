@@ -1,6 +1,6 @@
 # BRIEF — mercurius-browser
 
-Браузер агента Меркурий: Chromium из Debian под puppeteer-core за небольшим API на Fastify. Агент открывает страницы,
+Браузер агента Меркуриус: Chromium из Debian под puppeteer-core за небольшим API на Fastify. Агент открывает страницы,
 читает их текст, нажимает, вводит, выбирает в списках, делает скриншоты и запускает свои скрипты. Без сервиса агент
 работает, но без инструмента `browser`.
 
@@ -134,7 +134,7 @@
 - CI (`.github/workflows/ci.yml`): одна задача, Node 22, `npm ci` и `npm run check`; изменения только в `*.md` CI не
   запускают.
 
-## Связь с Меркурием
+## Связь с Меркуриусом
 
 - Профиль compose — `browser`: добавить в `COMPOSE_PROFILES`.
 - `.env`: `BROWSER_TOKEN` (пусто — браузера у агента нет), `BROWSER_URL` (`http://browser:3000`), `BROWSER_CONFIRM`

@@ -2,8 +2,8 @@
 
 # mercurius-browser
 
-Браузер агента [Меркурий](https://github.com/opencck/mercurius): Chromium из Debian под puppeteer-core за небольшим API
-на Fastify. Сервис Меркурия, работает и сам по себе. Без него агент тоже работает — просто без инструмента `browser`.
+Браузер агента [Меркуриус (Меркурий)](https://github.com/opencck/mercurius): Chromium из Debian под puppeteer-core за небольшим API
+на Fastify. Сервис Меркуриуса, работает и сам по себе. Без него агент тоже работает — просто без инструмента `browser`.
 
 ## API
 
@@ -31,7 +31,7 @@
 Каждый запрос страницы сверяется со списком внутренних и частных адресов (`src/guard.ts`) и уходит через прокси на
 loopback, который соединяется с проверенным адресом (`src/proxy.ts`): страница не достаёт до сети хоста экземпляра. Сессия закрывается после 10 минут без запросов.
 
-Этот прокси выходит наружу одним маршрутом на весь сервис: через туннель VLESS установки (`vless-proxy` рядом с браузером), если задан `BROWSER_VIA_VLESS`; иначе через `BROWSER_PROXY`; иначе напрямую. `/health` называет маршрут в поле `route`. Chromium работает под `puppeteer-extra` с плагином stealth и без ключа автоматизации: сайты, которые отказывают headless-браузеру (`HeadlessChrome` в User-Agent, `navigator.webdriver`), видят обычный.
+Этот прокси выходит наружу одним маршрутом на весь сервис: через туннель VLESS экземпляра (`vless-proxy` рядом с браузером), если задан `BROWSER_VIA_VLESS`; иначе через `BROWSER_PROXY`; иначе напрямую. `/health` называет маршрут в поле `route`. Chromium работает под `puppeteer-extra` с плагином stealth и без ключа автоматизации: сайты, которые отказывают headless-браузеру (`HeadlessChrome` в User-Agent, `navigator.webdriver`), видят обычный.
 
 ## Настройки
 
@@ -52,7 +52,7 @@ docker build -t mercurius-browser .
 docker run --rm --shm-size=512m -e BROWSER_TOKEN=$(openssl rand -hex 32) -p 3000:3000 mercurius-browser
 ```
 
-В Меркурии сервис — в профиле compose `browser`: добавьте его в `COMPOSE_PROFILES` и задайте `BROWSER_TOKEN` в `.env`.
+В Меркуриусе сервис — в профиле compose `browser`: добавьте его в `COMPOSE_PROFILES` и задайте `BROWSER_TOKEN` в `.env`.
 
 ## Разработка
 
