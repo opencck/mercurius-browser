@@ -33,7 +33,7 @@
 
 页面的每个请求都会对照内部地址和私有地址进行检查（`src/guard.ts`），并通过一个环回代理发出，该代理连接的是已检查过的地址（`src/proxy.ts`），因此页面无法触及主机的网络。会话在 10 分钟没有请求后关闭。
 
-该代理对整个服务只走一条出站路由：设置了 `BROWSER_VIA_VLESS` 时经由实例的 VLESS 隧道（浏览器旁的 `vless-proxy`），否则经由 `BROWSER_PROXY`，否则直连。`/health` 在 `route` 字段中给出路由。Chromium 在 `puppeteer-extra` 和 stealth 插件下运行，且不带自动化开关，因此拒绝无头浏览器的网站（User-Agent 中的 `HeadlessChrome`、`navigator.webdriver`）看到的是普通浏览器。
+该代理对整个服务只走一条出站路由：设置了 `BROWSER_VIA_VLESS` 时经由实例的 VLESS 隧道（浏览器旁的 `vless-proxy`），否则经由 `BROWSER_PROXY`，否则直连。`/health` 在 `route` 字段中给出路由。Chromium 在 `puppeteer-core` 下作为带窗口的普通浏览器运行（窗口位于内存中的屏幕 Xvfb 上），不带自动化开关并关闭 `AutomationControlled`，也不伪装自身：拒绝无头浏览器的网站（User-Agent 中的 `HeadlessChrome`、`navigator.webdriver`）看到的是普通浏览器。
 
 ## 设置
 

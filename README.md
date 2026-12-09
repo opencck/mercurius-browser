@@ -32,7 +32,7 @@ A dialog of the page (`alert`, `confirm`, `prompt`, `beforeunload`) is dismissed
 Every request of a page is checked against internal and private addresses (`src/guard.ts`) and goes out through a
 loopback proxy that dials the checked address (`src/proxy.ts`), so a page cannot reach the host's network. A session closes after 10 minutes without requests.
 
-That proxy goes out by one route for the whole service: through the VLESS tunnel of the instance (a `vless-proxy` beside the browser) when `BROWSER_VIA_VLESS` is set, else through `BROWSER_PROXY`, else directly. `/health` names the route in `route`. Chromium runs under `puppeteer-extra` with the stealth plugin and without the automation switch, so sites that refuse a headless browser (`HeadlessChrome` in the user agent, `navigator.webdriver`) see an ordinary one.
+That proxy goes out by one route for the whole service: through the VLESS tunnel of the instance (a `vless-proxy` beside the browser) when `BROWSER_VIA_VLESS` is set, else through `BROWSER_PROXY`, else directly. `/health` names the route in `route`. Chromium runs under `puppeteer-core` as an ordinary browser with a window on an in-memory screen (Xvfb), without the automation switch and with `AutomationControlled` off, and fakes nothing about itself: sites that refuse a headless browser (`HeadlessChrome` in the user agent, `navigator.webdriver`) see an ordinary one.
 
 ## Settings
 
