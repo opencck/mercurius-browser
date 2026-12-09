@@ -3,7 +3,7 @@
 # mercurius-browser
 
 The browser of the [Mercurius](https://github.com/opencck/mercurius) agent: Chromium from Debian under puppeteer-core,
-behind a small Fastify API. It is a module of Mercurius and can be used on its own. Without it the agent works too, it
+behind a small Fastify API. It is a service of Mercurius and can be used on its own. Without it the agent works too, it
 just has no `browser` tool.
 
 ## API

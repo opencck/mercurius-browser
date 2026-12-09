@@ -5,7 +5,7 @@
 # mercurius-browser
 
 [Mercurius](https://github.com/opencck/mercurius) 智能体的浏览器：Debian 自带的 Chromium，由 puppeteer-core 驱动，
-前面是一个小型 Fastify API。它是 Mercurius 的一个模块，也可以单独使用。没有它智能体照样能工作，
+前面是一个小型 Fastify API。它是 Mercurius 的一个服务，也可以单独使用。没有它智能体照样能工作，
 只是没有 `browser` 工具。
 
 ## API

@@ -3,7 +3,7 @@
 # mercurius-browser
 
 Браузер агента [Меркурий](https://github.com/opencck/mercurius): Chromium из Debian под puppeteer-core за небольшим API
-на Fastify. Модуль Меркурия, работает и сам по себе. Без него агент тоже работает — просто без инструмента `browser`.
+на Fastify. Сервис Меркурия, работает и сам по себе. Без него агент тоже работает — просто без инструмента `browser`.
 
 ## API
 
